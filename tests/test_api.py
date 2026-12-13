@@ -72,7 +72,10 @@ def test_transactions_rejects_bad_page_size(client):
 
 
 def test_stats_summary_is_zero(client):
-    assert set(client.get("/stats/summary").json().values()) == {0}
+    body = client.get("/stats/summary").json()
+    undefined = {"avg_latency_ms", "precision", "recall"}
+    assert {body.pop(key) for key in undefined} == {None}
+    assert set(body.values()) == {0}
 
 
 NORMAL = {
