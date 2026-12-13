@@ -80,12 +80,17 @@ class FraudModel:
             key=lambda item: item[1],
             reverse=is_fraud,
         )
-        return [
-            {
-                "feature": name,
-                "value": float(features[name]),
-                "contribution": round(contribution, 4),
-                "description": describe(name, features),
-            }
-            for name, contribution in ranked[:REASON_COUNT]
-        ]
+        reasons: dict[str, dict] = {}
+        for name, contribution in ranked:
+            description = describe(name, features)
+            # amount and log_amount say the same thing: keep the strongest only
+            reasons.setdefault(
+                description,
+                {
+                    "feature": name,
+                    "value": float(features[name]),
+                    "contribution": round(contribution, 4),
+                    "description": description,
+                },
+            )
+        return list(reasons.values())[:REASON_COUNT]
