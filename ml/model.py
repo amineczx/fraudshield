@@ -46,6 +46,8 @@ class FraudModel:
         self.metrics = json.loads((directory / "metrics.json").read_text())
         self.threshold: float = self.metadata["threshold"]
         self.booster = xgb.Booster(model_file=directory / "model.json")
+        # One row at a time: more threads only add contention and latency spikes
+        self.booster.set_param({"nthread": 1})
         # Early stopping: only use the trees up to the best round.
         best = self.booster.attr("best_iteration")
         self._trees = (0, int(best) + 1) if best is not None else (0, 0)
@@ -58,7 +60,7 @@ class FraudModel:
         """Score a transaction and add it to the client's history."""
         with self._lock:
             features = self.history.process(tx)
-        matrix = xgb.DMatrix(pd.DataFrame([features], columns=FEATURES))
+        matrix = xgb.DMatrix(pd.DataFrame([features], columns=FEATURES), nthread=1)
         score = float(self.booster.predict(matrix, iteration_range=self._trees)[0])
         contributions = self.booster.predict(
             matrix, pred_contribs=True, iteration_range=self._trees
