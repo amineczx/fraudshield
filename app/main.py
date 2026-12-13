@@ -1,19 +1,37 @@
+import logging
+import uuid
 from contextlib import asynccontextmanager
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, Query, Response
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import health, models
 from app.database import Base, get_engine, get_session
-from app.schemas import Health, StatsSummary, TransactionPage
+from app.schemas import (
+    Health,
+    ModelInfo,
+    Prediction,
+    StatsSummary,
+    TransactionIn,
+    TransactionPage,
+)
+from ml.config import model_dir
+from ml.model import FraudModel
+from ml.train import is_trained
+
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
-async def lifespan(_: FastAPI):
+async def lifespan(app: FastAPI):
     Base.metadata.create_all(get_engine())
+    directory = model_dir()
+    app.state.model = FraudModel(directory) if is_trained(directory) else None
+    if app.state.model is None:
+        logger.warning("no model in %s: run python -m ml.train", directory)
     yield
 
 
@@ -36,6 +54,24 @@ def get_health(response: Response) -> Health:
         database="ok" if database_ok else "error",
         kafka="ok" if kafka_ok else "error",
     )
+
+
+def get_model(request: Request) -> FraudModel:
+    if request.app.state.model is None:
+        raise HTTPException(status_code=503, detail="model not trained")
+    return request.app.state.model
+
+
+@app.post("/predict", response_model=Prediction)
+def predict(tx: TransactionIn, model: Annotated[FraudModel, Depends(get_model)]):
+    data = tx.model_dump()
+    data["timestamp"] = data["timestamp"] or datetime.now(timezone.utc)
+    return {"transaction_id": data["id"] or str(uuid.uuid4()), **model.predict(data)}
+
+
+@app.get("/model/info", response_model=ModelInfo)
+def model_info(model: Annotated[FraudModel, Depends(get_model)]):
+    return {**model.metadata, "metrics": model.metrics}
 
 
 @app.get("/transactions", response_model=TransactionPage)

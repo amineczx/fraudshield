@@ -1,6 +1,48 @@
 from datetime import datetime
+from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
+
+from ml.features import CATEGORIES
+
+
+class TransactionIn(BaseModel):
+    """A transaction to score, as published by the generator."""
+
+    id: str | None = None
+    client_id: str = Field(min_length=1, max_length=20)
+    amount: float = Field(gt=0, allow_inf_nan=False)
+    category: Literal[tuple(CATEGORIES)]
+    country: str = Field(min_length=2, max_length=2)
+    device: str = Field(min_length=1, max_length=50)
+    timestamp: datetime | None = None
+    currency: str | None = None
+    merchant: str | None = None
+
+
+class Reason(BaseModel):
+    feature: str
+    value: float
+    contribution: float
+    description: str
+
+
+class Prediction(BaseModel):
+    transaction_id: str
+    score: float
+    is_fraud: bool
+    decision: Literal["fraud", "legitimate"]
+    threshold: float
+    reasons: list[Reason]
+
+
+class ModelInfo(BaseModel):
+    version: str
+    trained_at: datetime
+    threshold: float
+    features: list[str]
+    dataset: dict
+    metrics: dict
 
 
 class TransactionOut(BaseModel):
