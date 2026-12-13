@@ -4,3 +4,8 @@ sqlalchemy==2.1.10
 psycopg[binary]==3.3.10
 pydantic==2.14.4
 confluent-kafka==2.16.2
+joblib==1.6.0
+numpy==2.4.6
+pandas==3.1.2
+scikit-learn==1.9.1
+xgboost-cpu==3.2.0

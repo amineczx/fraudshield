@@ -19,6 +19,7 @@ htmlcov/
 
 # Models
 *.pkl
+models/
 
 # Generated data
 data/
