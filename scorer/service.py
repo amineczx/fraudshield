@@ -107,8 +107,9 @@ class Scorer:
                 latencies.append(latency)
                 result.scored += 1
                 result.alerts += row.is_fraud_predicted
-            session.commit()
+            # Built before the commit, which would make SQLAlchemy reload each row
             published = [(row.client_id, payload_of(row)) for row in rows.values()]
+            session.commit()
         self._publish(published)
         if latencies:
             result.latency_ms = sum(latencies) / len(latencies)
