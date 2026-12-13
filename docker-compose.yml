@@ -99,6 +99,30 @@ services:
         condition: service_completed_successfully
     restart: unless-stopped
 
+  scorer:
+    build:
+      context: .
+      dockerfile: scorer/Dockerfile
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-fraudshield}:${POSTGRES_PASSWORD:-fraudshield}@postgres:5432/${POSTGRES_DB:-fraudshield}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      KAFKA_TOPIC: transactions
+    volumes:
+      - models:/srv/models:ro
+    depends_on:
+      # A healthy API means that the model is trained and the tables are ready
+      api:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os, sys, time; sys.exit(time.time() - os.path.getmtime('/tmp/scorer-heartbeat') > 60)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 120s
+    restart: unless-stopped
+
 volumes:
   pgdata:
   models:

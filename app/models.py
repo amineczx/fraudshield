@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from decimal import Decimal
 
-from sqlalchemy import DateTime, ForeignKey, Numeric, String
+from sqlalchemy import JSON, DateTime, ForeignKey, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -26,6 +26,12 @@ class Transaction(Base):
     score: Mapped[float | None]
     is_fraud_predicted: Mapped[bool | None]
     status: Mapped[str] = mapped_column(String(20), default="pending", index=True)
+    # Filled by the scorer
+    reasons: Mapped[list | None] = mapped_column(JSON)
+    latency_ms: Mapped[float | None]
+    scored_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    # Ground truth sent by the generator: only used to measure the model
+    is_fraud_actual: Mapped[bool | None]
 
     alerts: Mapped[list["Alert"]] = relationship(back_populates="transaction")
 
@@ -37,7 +43,7 @@ class Alert(Base):
     transaction_id: Mapped[str] = mapped_column(ForeignKey("transactions.id"), index=True)
     score: Mapped[float]
     reason: Mapped[str] = mapped_column(String(255))
-    status: Mapped[str] = mapped_column(String(20), default="open")
+    status: Mapped[str] = mapped_column(String(20), default="OPEN", index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     transaction: Mapped[Transaction] = relationship(back_populates="alerts")

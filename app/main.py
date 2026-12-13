@@ -9,7 +9,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import health, models
-from app.database import Base, get_engine, get_session
+from app.database import get_session, init_db
 from app.schemas import (
     Health,
     ModelInfo,
@@ -27,7 +27,7 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    Base.metadata.create_all(get_engine())
+    init_db()
     directory = model_dir()
     app.state.model = FraudModel(directory) if is_trained(directory) else None
     if app.state.model is None:
