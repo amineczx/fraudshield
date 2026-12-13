@@ -59,6 +59,11 @@ class TransactionGenerator:
         mean_length = 1 - burst_share + burst_share * sum(BURST_SIZE) / 2
         self._event_probability = fraud_rate / (mean_length * (1 - fraud_rate) + fraud_rate)
 
+    @property
+    def in_burst(self) -> bool:
+        """True while the transactions of a started burst are still pending."""
+        return bool(self._burst)
+
     def next(self, now: datetime | None = None) -> dict:
         now = now or datetime.now(timezone.utc)
         if self._burst:
