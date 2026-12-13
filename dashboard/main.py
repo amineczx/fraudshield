@@ -189,6 +189,10 @@ def model_tab() -> None:
         }
         st.markdown("**Métriques sur le jeu de test**")
         st.table(pd.DataFrame(table).T)
+    st.caption(
+        "Les métriques sont celles du modèle en service. Les graphiques viennent de docs/ml/, "
+        "produits par un autre entraînement : de petits écarts sont possibles."
+    )
     images = sorted(CHARTS.glob("*.png"))
     for start in range(0, len(images), 2):
         for column, image in zip(st.columns(2), images[start : start + 2]):
