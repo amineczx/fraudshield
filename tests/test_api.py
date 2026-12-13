@@ -73,3 +73,45 @@ def test_transactions_rejects_bad_page_size(client):
 
 def test_stats_summary_is_zero(client):
     assert set(client.get("/stats/summary").json().values()) == {0}
+
+
+NORMAL = {
+    "client_id": "C0001", "amount": 42.5, "category": "grocery", "country": "ES",
+    "device": "web-C0001", "timestamp": "2026-12-13T14:30:00Z",
+}
+FRAUD = {
+    **NORMAL, "amount": 1450, "category": "crypto", "country": "NG",
+    "device": "unknown-deadbeef", "timestamp": "2026-12-13T03:12:00Z",
+}
+
+
+@pytest.mark.parametrize(("payload", "is_fraud"), [(NORMAL, False), (FRAUD, True)])
+def test_predict(model_client, payload, is_fraud):
+    response = model_client.post("/predict", json=payload)
+    assert response.status_code == 200
+    body = response.json()
+    assert set(body) == {
+        "transaction_id", "score", "is_fraud", "decision", "threshold", "reasons",
+    }
+    assert 0 <= body["score"] <= 1
+    assert body["is_fraud"] is is_fraud
+    assert body["decision"] == ("fraud" if is_fraud else "legitimate")
+    assert len(body["reasons"]) == 3
+    for reason in body["reasons"]:
+        assert set(reason) == {"feature", "value", "contribution", "description"}
+
+
+@pytest.mark.parametrize("change", [{"amount": -1}, {"category": "unknown"}, {"client_id": ""}])
+def test_predict_rejects_bad_input(model_client, change):
+    assert model_client.post("/predict", json={**NORMAL, **change}).status_code == 422
+
+
+def test_model_info(model_client):
+    body = model_client.get("/model/info").json()
+    assert {"version", "trained_at", "threshold", "features", "metrics"} <= set(body)
+    assert body["metrics"]["xgboost"]["roc_auc"] >= 0.85
+
+
+def test_without_model(client):
+    assert client.post("/predict", json=NORMAL).status_code == 503
+    assert client.get("/model/info").status_code == 503
