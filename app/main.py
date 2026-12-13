@@ -6,11 +6,15 @@ from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, contains_eager
 
 from app import health, models
 from app.database import get_session, init_db
 from app.schemas import (
+    AlertOut,
+    AlertPage,
+    AlertStatus,
+    AlertUpdate,
     Health,
     ModelInfo,
     Prediction,
@@ -118,6 +122,84 @@ def list_transactions(
         .limit(page_size)
     ).all()
     return {"items": items, "total": total, "page": page, "page_size": page_size}
+
+
+def alert_out(alert: models.Alert) -> dict:
+    tx = alert.transaction
+    return {
+        "id": alert.id,
+        "transaction_id": alert.transaction_id,
+        "status": alert.status,
+        "score": alert.score,
+        "reason": alert.reason,
+        "reasons": tx.reasons or [],
+        "created_at": alert.created_at,
+        "client_id": tx.client_id,
+        "amount": tx.amount,
+        "currency": tx.currency,
+        "merchant": tx.merchant,
+        "category": tx.category,
+        "country": tx.country,
+    }
+
+
+@app.get("/alerts", response_model=AlertPage)
+def list_alerts(
+    session: Annotated[Session, Depends(get_session)],
+    page: Annotated[int, Query(ge=1)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=100)] = 20,
+    status: AlertStatus | None = None,
+    client_id: str | None = None,
+    country: str | None = None,
+    min_score: Annotated[float | None, Query(ge=0, le=1)] = None,
+    start: datetime | None = None,
+    end: datetime | None = None,
+):
+    alert, tx = models.Alert, models.Transaction
+    filters = []
+    if status is not None:
+        filters.append(alert.status == status)
+    if client_id is not None:
+        filters.append(tx.client_id == client_id)
+    if country is not None:
+        filters.append(tx.country == country)
+    if min_score is not None:
+        filters.append(alert.score >= min_score)
+    if start is not None:
+        filters.append(alert.created_at >= start)
+    if end is not None:
+        filters.append(alert.created_at <= end)
+
+    total = session.scalar(select(func.count(alert.id)).join(alert.transaction).where(*filters))
+    items = session.scalars(
+        select(alert)
+        .join(alert.transaction)
+        .options(contains_eager(alert.transaction))
+        .where(*filters)
+        .order_by(alert.created_at.desc(), alert.id.desc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    ).all()
+    return {
+        "items": [alert_out(item) for item in items],
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+    }
+
+
+@app.patch("/alerts/{alert_id}", response_model=AlertOut)
+def update_alert(
+    alert_id: int,
+    update: AlertUpdate,
+    session: Annotated[Session, Depends(get_session)],
+):
+    alert = session.get(models.Alert, alert_id)
+    if alert is None:
+        raise HTTPException(status_code=404, detail="alert not found")
+    alert.status = update.status
+    session.commit()
+    return alert_out(alert)
 
 
 @app.get("/stats/summary", response_model=StatsSummary)

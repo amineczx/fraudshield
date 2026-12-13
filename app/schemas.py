@@ -69,6 +69,36 @@ class TransactionPage(BaseModel):
     page_size: int
 
 
+AlertStatus = Literal["OPEN", "CONFIRMED", "FALSE_POSITIVE"]
+
+
+class AlertOut(BaseModel):
+    id: int
+    transaction_id: str
+    status: AlertStatus
+    score: float
+    reason: str
+    reasons: list[Reason]
+    created_at: datetime
+    client_id: str
+    amount: float
+    currency: str
+    merchant: str
+    category: str
+    country: str
+
+
+class AlertPage(BaseModel):
+    items: list[AlertOut]
+    total: int
+    page: int
+    page_size: int
+
+
+class AlertUpdate(BaseModel):
+    status: AlertStatus
+
+
 class StatsSummary(BaseModel):
     total_transactions: int = 0
     total_fraud_predicted: int = 0
