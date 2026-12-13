@@ -104,6 +104,27 @@ class StatsSummary(BaseModel):
     total_fraud_predicted: int = 0
     total_alerts: int = 0
     fraud_rate: float = 0.0
+    # Amount of the flagged transactions, false positives excluded
+    blocked_amount: float = 0.0
+    avg_latency_ms: float | None = None
+    # Against the generator's labels; None while undefined
+    precision: float | None = None
+    recall: float | None = None
+    true_positives: int = 0
+    false_positives: int = 0
+    false_negatives: int = 0
+
+
+class MinuteStats(BaseModel):
+    minute: datetime
+    transactions: int
+    frauds: int
+
+
+class CountryStats(BaseModel):
+    country: str
+    transactions: int
+    frauds: int
 
 
 class Health(BaseModel):
